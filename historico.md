@@ -148,3 +148,21 @@
 - **ESLint (`npm run lint`):** Aprovado (0 erros).
 - **Testes (`npm test`):** 10/10 arquivos de teste aprovados.
 - **Build (`npm run build`):** Aprovado (`tsc -b && vite build`).
+
+---
+
+## 13/12/2026 — Adição do README.md Completo e Correção do Favicon
+
+### Resumo do que foi alterado
+- Criado o favicon oficial em SVG (`public/favicon.svg`) com a identidade visual da **FenixMoney** (gradiente laranja/dourado com ícone de chama) e adicionadas as tags `<link rel="icon">`, `<link rel="shortcut icon">` e `<link rel="apple-touch-icon">` no `index.html`, eliminando o erro 404 de favicon.
+- Criado o `README.md` completo na raiz do repositório documentando funcionalidades, stack, estrutura de pastas, configuração local/Supabase, scripts e deploy na Vercel.
+
+### Principais arquivos impactados
+- `public/favicon.svg`
+- `index.html`
+- `README.md`
+
+### Status dos testes e build
+- **ESLint (`npm run lint`):** Aprovado (0 erros).
+- **Testes (`npm test`):** 10/10 arquivos de teste aprovados.
+- **Build (`npm run build`):** Aprovado (`tsc -b && vite build`).
