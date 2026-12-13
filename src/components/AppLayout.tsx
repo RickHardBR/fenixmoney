@@ -15,6 +15,7 @@ import {
   Menu,
   PieChart,
   Plus,
+  Smartphone,
   Upload,
   Wallet as WalletIcon,
   X,
@@ -22,6 +23,7 @@ import {
 import { ActiveTab } from '../types/finance';
 import { useAuth } from '../context/AuthContext';
 import { useFinance } from '../context/FinanceContext';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { formatMonthLabel, shiftMonthKey } from '../utils/format';
 import { Button } from './ui/Primitives';
 
@@ -420,6 +422,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   children,
 }) => {
   const { user, isCloudEnabled, signOut, exitLocalMode } = useAuth();
+  const { canPromptInstall, isIosInstallable, promptInstall } = usePwaInstall();
   const {
     selectedMonth,
     setSelectedMonth,
@@ -473,6 +476,29 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 
   const renderAccountAndBackup = () => (
     <>
+      {canPromptInstall && (
+        <Button
+          $variant="primary"
+          $size="sm"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            void promptInstall();
+          }}
+        >
+          <Smartphone size={14} /> Instalar App no Celular
+        </Button>
+      )}
+      {isIosInstallable && (
+        <CloudStatusBox>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#fbbf24', fontWeight: 600 }}>
+            <Smartphone size={13} /> Instalar no iPhone
+          </div>
+          <div>
+            Toque em <strong>Compartilhar</strong> no Safari e depois em{' '}
+            <strong>Adicionar à Tela de Início</strong>.
+          </div>
+        </CloudStatusBox>
+      )}
       {isCloudEnabled && (
         <CloudStatusBox>
           {user ? (
@@ -592,6 +618,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             </MobileBrandGroup>
 
             <MobileHeaderActions>
+              {canPromptInstall && (
+                <Button
+                  $variant="primary"
+                  $size="sm"
+                  onClick={() => void promptInstall()}
+                >
+                  <Smartphone size={14} /> Instalar
+                </Button>
+              )}
               {isCloudEnabled && user && (
                 <span
                   title="Supabase conectado"

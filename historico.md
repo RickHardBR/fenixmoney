@@ -166,3 +166,24 @@
 - **ESLint (`npm run lint`):** Aprovado (0 erros).
 - **Testes (`npm test`):** 10/10 arquivos de teste aprovados.
 - **Build (`npm run build`):** Aprovado (`tsc -b && vite build`).
+
+---
+
+## 13/12/2026 — Suporte Completo a PWA (App Instalável no Celular)
+
+### Resumo do que foi alterado
+- Gerados os ícones PNG oficiais da FenixMoney (`public/icon-192.png`, `public/icon-512.png` e `public/apple-touch-icon.png`).
+- Criado `public/manifest.webmanifest` em modo `standalone` (tela cheia sem barra do navegador) e `public/sw.js` (Service Worker com cache seguro do shell sem interceptar chamadas ao Supabase).
+- Adicionadas meta tags PWA e vínculo do manifest no `index.html`, além do registro do Service Worker em produção no `src/main.tsx`.
+- Criado o hook `src/hooks/usePwaInstall.ts` e adicionado o botão **"Instalar App"** no cabeçalho mobile e no menu lateral (`src/components/AppLayout.tsx`), com instrução específica para iPhone/Safari.
+
+### Principais arquivos impactados
+- `public/icon-192.png`, `public/icon-512.png`, `public/apple-touch-icon.png`
+- `public/manifest.webmanifest`, `public/sw.js`
+- `index.html`, `src/main.tsx`
+- `src/hooks/usePwaInstall.ts`, `src/components/AppLayout.tsx`
+
+### Status dos testes e build
+- **ESLint (`npm run lint`):** Aprovado (0 erros).
+- **Testes (`npm test`):** 10/10 arquivos de teste aprovados.
+- **Build (`npm run build`):** Aprovado (`tsc -b && vite build`).
