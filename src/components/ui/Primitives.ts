@@ -6,6 +6,11 @@ export const Card = styled.div`
   border-radius: ${({ theme }) => theme.radii.lg};
   padding: 20px;
   box-shadow: ${({ theme }) => theme.shadows.card};
+
+  @media (max-width: 600px) {
+    padding: 14px;
+    border-radius: ${({ theme }) => theme.radii.md};
+  }
 `;
 
 export const SectionHeader = styled.div`
@@ -116,6 +121,11 @@ export const Input = styled.input`
   outline: none;
   transition: border-color 0.15s ease;
 
+  @media (max-width: 600px) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
   &:focus {
     border-color: ${({ theme }) => theme.colors.primary};
   }
@@ -134,6 +144,11 @@ export const Select = styled.select`
   color: ${({ theme }) => theme.colors.text};
   outline: none;
   transition: border-color 0.15s ease;
+
+  @media (max-width: 600px) {
+    font-size: 16px;
+    min-height: 44px;
+  }
 
   &:focus {
     border-color: ${({ theme }) => theme.colors.primary};

@@ -43,14 +43,11 @@ const KpiGrid = styled.div`
 
   @media (max-width: 720px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @media (max-width: 480px) {
-    grid-template-columns: 1fr;
+    gap: 10px;
   }
 `;
 
-const KpiCard = styled(Card)<{ $highlight?: boolean }>`
+const KpiCard = styled(Card)<{ $highlight?: boolean; $fullMobile?: boolean }>`
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -61,6 +58,11 @@ const KpiCard = styled(Card)<{ $highlight?: boolean }>`
     $highlight
       ? 'linear-gradient(145deg, rgba(249, 115, 22, 0.14), rgba(20, 25, 35, 1))'
       : theme.colors.surface};
+
+  @media (max-width: 720px) {
+    padding: 14px;
+    ${({ $fullMobile }) => ($fullMobile ? 'grid-column: 1 / -1;' : '')}
+  }
 `;
 
 const KpiHeader = styled.div`
@@ -77,6 +79,10 @@ const KpiValue = styled.div<{ $color?: string }>`
   font-weight: 800;
   letter-spacing: -0.02em;
   color: ${({ $color, theme }) => $color ?? theme.colors.text};
+
+  @media (max-width: 600px) {
+    font-size: 18px;
+  }
 `;
 
 const KpiMeta = styled.div`
@@ -144,6 +150,12 @@ const UpcomingRow = styled.div`
   background: ${({ theme }) => theme.colors.bg};
   border: 1px solid ${({ theme }) => theme.colors.borderSubtle};
   flex-wrap: wrap;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
 `;
 
 const RowInfo = styled.div`
@@ -170,6 +182,13 @@ const RowRight = styled.div`
   display: flex;
   align-items: center;
   gap: 12px;
+
+  @media (max-width: 600px) {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid ${({ theme }) => theme.colors.borderSubtle};
+  }
 `;
 
 interface DashboardProps {
@@ -268,7 +287,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateBills }) => {
   return (
     <div>
       <KpiGrid>
-        <KpiCard>
+        <KpiCard $fullMobile>
           <KpiHeader>
             <span>Saldo Atual</span>
             <Wallet size={16} color="#f97316" />
@@ -306,7 +325,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateBills }) => {
           <KpiMeta>Considerando contas pendentes</KpiMeta>
         </KpiCard>
 
-        <KpiCard $highlight>
+        <KpiCard $highlight $fullMobile>
           <KpiHeader>
             <span>Livre para Gastar</span>
             <ShieldCheck size={16} color="#fbbf24" />

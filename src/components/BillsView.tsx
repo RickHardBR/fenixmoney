@@ -19,15 +19,21 @@ const SummaryGrid = styled.div`
   margin-bottom: 18px;
 
   @media (max-width: 720px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 `;
 
-const SummaryCard = styled(Card)`
+const SummaryCard = styled(Card)<{ $fullMobile?: boolean }>`
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+
+  @media (max-width: 720px) {
+    padding: 14px;
+    ${({ $fullMobile }) => ($fullMobile ? 'grid-column: 1 / -1;' : '')}
+  }
 `;
 
 const FilterPills = styled.div`
@@ -35,6 +41,13 @@ const FilterPills = styled.div`
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 16px;
+
+  @media (max-width: 600px) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
 `;
 
 const Pill = styled.button<{ $active: boolean }>`
@@ -42,6 +55,8 @@ const Pill = styled.button<{ $active: boolean }>`
   border-radius: ${({ theme }) => theme.radii.full};
   font-size: 12px;
   font-weight: 600;
+  flex-shrink: 0;
+  white-space: nowrap;
   border: 1px solid
     ${({ $active, theme }) =>
     $active ? theme.colors.primary : theme.colors.border};
@@ -67,6 +82,26 @@ const BillRow = styled.div`
   background: ${({ theme }) => theme.colors.bg};
   border: 1px solid ${({ theme }) => theme.colors.borderSubtle};
   flex-wrap: wrap;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+`;
+
+const BillActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  @media (max-width: 600px) {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid ${({ theme }) => theme.colors.borderSubtle};
+  }
 `;
 
 type BillFilter = 'pending_all' | 'payable' | 'receivable' | 'overdue' | 'next7' | 'settled';
@@ -135,7 +170,7 @@ export const BillsView: React.FC = () => {
           </strong>
         </SummaryCard>
 
-        <SummaryCard>
+        <SummaryCard $fullMobile>
           <span style={{ fontSize: 12, color: '#9aa5b8', display: 'flex', gap: 6, alignItems: 'center' }}>
             <AlertTriangle size={15} color="#f59e0b" /> Contas Vencidas
           </span>
@@ -195,7 +230,7 @@ export const BillsView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <BillActions>
                     <strong style={{ color: tx.type === 'income' ? '#10b981' : '#ef4444', fontSize: 15 }}>
                       {tx.type === 'income' ? '+' : '-'} {formatCurrency(tx.amount)}
                     </strong>
@@ -208,10 +243,10 @@ export const BillsView: React.FC = () => {
                       {tx.status === 'paid'
                         ? 'Reabrir'
                         : tx.type === 'income'
-                          ? 'Confirmar Recebimento'
-                          : 'Marcar como Pago'}
+                          ? 'Receber'
+                          : 'Pagar'}
                     </Button>
-                  </div>
+                  </BillActions>
                 </BillRow>
               );
             })}

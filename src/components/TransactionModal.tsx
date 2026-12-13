@@ -23,6 +23,11 @@ const Overlay = styled.div`
   justify-content: center;
   padding: 16px;
   z-index: 50;
+
+  @media (max-width: 600px) {
+    align-items: flex-end;
+    padding: 0;
+  }
 `;
 
 const ModalCard = styled.div`
@@ -35,6 +40,14 @@ const ModalCard = styled.div`
   border-radius: ${({ theme }) => theme.radii.xl};
   padding: 24px;
   box-shadow: ${({ theme }) => theme.shadows.modal};
+
+  @media (max-width: 600px) {
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+    padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
+  }
 `;
 
 const ModalHeader = styled.div`
@@ -102,6 +115,11 @@ const Footer = styled.div`
   justify-content: flex-end;
   gap: 10px;
   margin-top: 8px;
+
+  @media (max-width: 600px) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
 `;
 
 interface TransactionModalProps {

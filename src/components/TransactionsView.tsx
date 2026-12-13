@@ -67,6 +67,13 @@ const TxRow = styled.div`
   background: ${({ theme }) => theme.colors.bg};
   border: 1px solid ${({ theme }) => theme.colors.borderSubtle};
   flex-wrap: wrap;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
 `;
 
 const Left = styled.div`
@@ -97,6 +104,13 @@ const Right = styled.div`
   display: flex;
   align-items: center;
   gap: 10px;
+
+  @media (max-width: 600px) {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid ${({ theme }) => theme.colors.borderSubtle};
+  }
 `;
 
 const Amount = styled.span<{ $type: 'income' | 'expense' | 'transfer' }>`

@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import styled from 'styled-components';
 import {
   ArrowLeftRight,
@@ -12,10 +12,12 @@ import {
   Flame,
   LayoutDashboard,
   LogOut,
+  Menu,
   PieChart,
   Plus,
   Upload,
   Wallet as WalletIcon,
+  X,
 } from 'lucide-react';
 import { ActiveTab } from '../types/finance';
 import { useAuth } from '../context/AuthContext';
@@ -27,6 +29,7 @@ const Shell = styled.div`
   display: flex;
   min-height: 100vh;
   background: ${({ theme }) => theme.colors.bg};
+  overflow-x: hidden;
 `;
 
 const Sidebar = styled.aside`
@@ -53,20 +56,21 @@ const Brand = styled.div`
   padding: 4px 10px;
 `;
 
-const BrandLogo = styled.div`
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+const BrandLogo = styled.div<{ $compact?: boolean }>`
+  width: ${({ $compact }) => ($compact ? '32px' : '38px')};
+  height: ${({ $compact }) => ($compact ? '32px' : '38px')};
+  border-radius: ${({ $compact }) => ($compact ? '10px' : '12px')};
   background: linear-gradient(135deg, #f97316, #fbbf24);
   display: flex;
   align-items: center;
   justify-content: center;
   color: #0c0f16;
   box-shadow: 0 6px 18px rgba(249, 115, 22, 0.35);
+  flex-shrink: 0;
 `;
 
-const BrandTitle = styled.div`
-  font-size: 18px;
+const BrandTitle = styled.div<{ $compact?: boolean }>`
+  font-size: ${({ $compact }) => ($compact ? '16px' : '18px')};
   font-weight: 800;
   letter-spacing: -0.02em;
   color: ${({ theme }) => theme.colors.text};
@@ -131,7 +135,7 @@ const MainArea = styled.div`
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding-bottom: 80px;
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
 
   @media (min-width: 901px) {
     padding-bottom: 24px;
@@ -145,31 +149,78 @@ const TopBar = styled.header`
   gap: 12px;
   padding: 16px 24px;
   border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-  background: rgba(12, 15, 22, 0.85);
-  backdrop-filter: blur(10px);
+  background: rgba(12, 15, 22, 0.9);
+  backdrop-filter: blur(12px);
   position: sticky;
   top: 0;
   z-index: 20;
-  flex-wrap: wrap;
 
-  @media (max-width: 600px) {
+  @media (max-width: 900px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
     padding: 12px 16px;
+  }
+`;
+
+const MobileHeaderRow = styled.div`
+  display: none;
+
+  @media (max-width: 900px) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+`;
+
+const MobileBrandGroup = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+`;
+
+const MobileHeaderActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+`;
+
+const IconButton = styled.button`
+  width: 38px;
+  height: 38px;
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: ${({ theme }) => theme.colors.surface};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: ${({ theme }) => theme.colors.text};
+
+  &:active {
+    background: ${({ theme }) => theme.colors.surfaceHover};
   }
 `;
 
 const MonthSelector = styled.div`
   display: inline-flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   background: ${({ theme }) => theme.colors.surface};
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: ${({ theme }) => theme.radii.full};
   padding: 4px 8px;
+
+  @media (max-width: 900px) {
+    width: 100%;
+    padding: 5px 10px;
+  }
 `;
 
 const MonthButton = styled.button`
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -190,10 +241,14 @@ const MonthLabel = styled.span`
   color: ${({ theme }) => theme.colors.text};
 `;
 
-const TopActions = styled.div`
+const DesktopTopActions = styled.div`
   display: flex;
   align-items: center;
   gap: 10px;
+
+  @media (max-width: 900px) {
+    display: none;
+  }
 `;
 
 const Content = styled.main`
@@ -203,7 +258,7 @@ const Content = styled.main`
   margin: 0 auto;
 
   @media (max-width: 600px) {
-    padding: 16px;
+    padding: 14px 12px;
   }
 `;
 
@@ -212,14 +267,15 @@ const MobileNav = styled.nav`
 
   @media (max-width: 900px) {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
-    background: ${({ theme }) => theme.colors.surface};
+    background: rgba(20, 25, 35, 0.96);
+    backdrop-filter: blur(12px);
     border-top: 1px solid ${({ theme }) => theme.colors.border};
-    padding: 6px 4px;
+    padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
     z-index: 30;
   }
 `;
@@ -228,12 +284,78 @@ const MobileNavButton = styled.button<{ $active: boolean }>`
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3px;
-  padding: 6px 2px;
+  min-height: 48px;
+  padding: 4px 2px;
+  border-radius: 10px;
   font-size: 10px;
   font-weight: 600;
   color: ${({ $active, theme }) =>
     $active ? theme.colors.primary : theme.colors.textMuted};
+  background: ${({ $active, theme }) =>
+    $active ? theme.colors.primarySoft : 'transparent'};
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+`;
+
+const MobileFab = styled.button`
+  display: none;
+
+  @media (max-width: 900px) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    right: 16px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    color: #ffffff;
+    box-shadow: 0 10px 26px rgba(249, 115, 22, 0.45);
+    z-index: 35;
+
+    &:active {
+      transform: scale(0.95);
+    }
+  }
+`;
+
+const DrawerBackdrop = styled.div`
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 14, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+`;
+
+const DrawerPanel = styled.div`
+  width: min(300px, 86vw);
+  height: 100%;
+  background: ${({ theme }) => theme.colors.surface};
+  border-left: 1px solid ${({ theme }) => theme.colors.border};
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+`;
+
+const DrawerHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
 `;
 
 const HiddenFileInput = styled.input`
@@ -254,7 +376,7 @@ const CloudStatusBox = styled.div`
 
 const SyncBanner = styled.div`
   margin-bottom: 16px;
-  padding: 12px 16px;
+  padding: 12px 14px;
   border-radius: ${({ theme }) => theme.radii.md};
   background: ${({ theme }) => theme.colors.primarySoft};
   border: 1px solid rgba(249, 115, 22, 0.4);
@@ -263,6 +385,7 @@ const SyncBanner = styled.div`
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  font-size: 13px;
 `;
 
 const ErrorBanner = styled.div`
@@ -309,6 +432,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     importState,
   } = useFinance();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleExportBackup = () => {
     const json = exportStateJson();
@@ -347,6 +471,76 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     event.target.value = '';
   };
 
+  const renderAccountAndBackup = () => (
+    <>
+      {isCloudEnabled && (
+        <CloudStatusBox>
+          {user ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#10b981', fontWeight: 600 }}>
+                <Cloud size={13} /> Supabase Conectado
+              </div>
+              <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user.email}
+              </div>
+              <Button
+                $variant="ghost"
+                $size="sm"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  void signOut();
+                }}
+              >
+                <LogOut size={13} /> Sair da Conta
+              </Button>
+            </>
+          ) : (
+            <Button
+              $variant="primary"
+              $size="sm"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                exitLocalMode();
+              }}
+            >
+              <Cloud size={13} /> Conectar ao Supabase
+            </Button>
+          )}
+        </CloudStatusBox>
+      )}
+      <Button
+        $variant="secondary"
+        $size="sm"
+        onClick={() => {
+          setMobileMenuOpen(false);
+          handleExportBackup();
+        }}
+      >
+        <Download size={14} /> Backup JSON
+      </Button>
+      <Button
+        $variant="ghost"
+        $size="sm"
+        onClick={() => {
+          setMobileMenuOpen(false);
+          handleExportCsv();
+        }}
+      >
+        <Download size={14} /> Exportar CSV
+      </Button>
+      <Button
+        $variant="ghost"
+        $size="sm"
+        onClick={() => {
+          setMobileMenuOpen(false);
+          fileInputRef.current?.click();
+        }}
+      >
+        <Upload size={14} /> Restaurar Backup
+      </Button>
+    </>
+  );
+
   return (
     <Shell>
       <Sidebar>
@@ -375,73 +569,67 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           ))}
         </NavList>
 
-        <SidebarFooter>
-          {isCloudEnabled && (
-            <CloudStatusBox>
-              {user ? (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#10b981', fontWeight: 600 }}>
-                    <Cloud size={13} /> Supabase Conectado
-                  </div>
-                  <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {user.email}
-                  </div>
-                  <Button $variant="ghost" $size="sm" onClick={() => void signOut()}>
-                    <LogOut size={13} /> Sair da Conta
-                  </Button>
-                </>
-              ) : (
-                <Button $variant="primary" $size="sm" onClick={exitLocalMode}>
-                  <Cloud size={13} /> Conectar ao Supabase
-                </Button>
-              )}
-            </CloudStatusBox>
-          )}
-          <Button $variant="secondary" $size="sm" onClick={handleExportBackup}>
-            <Download size={14} /> Backup JSON
-          </Button>
-          <Button $variant="ghost" $size="sm" onClick={handleExportCsv}>
-            <Download size={14} /> Exportar CSV
-          </Button>
-          <Button
-            $variant="ghost"
-            $size="sm"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload size={14} /> Restaurar Backup
-          </Button>
-          <HiddenFileInput
-            ref={fileInputRef}
-            type="file"
-            accept="application/json"
-            onChange={handleImportChange}
-          />
-        </SidebarFooter>
+        <SidebarFooter>{renderAccountAndBackup()}</SidebarFooter>
       </Sidebar>
+
+      <HiddenFileInput
+        ref={fileInputRef}
+        type="file"
+        accept="application/json"
+        onChange={handleImportChange}
+      />
 
       <MainArea>
         <TopBar>
+          <MobileHeaderRow>
+            <MobileBrandGroup>
+              <BrandLogo $compact>
+                <Flame size={18} />
+              </BrandLogo>
+              <BrandTitle $compact>
+                Fenix<span>Money</span>
+              </BrandTitle>
+            </MobileBrandGroup>
+
+            <MobileHeaderActions>
+              {isCloudEnabled && user && (
+                <span
+                  title="Supabase conectado"
+                  style={{ display: 'inline-flex', alignItems: 'center', color: '#10b981' }}
+                >
+                  <Cloud size={18} />
+                </span>
+              )}
+              <IconButton
+                aria-label="Abrir menu da conta"
+                onClick={() => setMobileMenuOpen(true)}
+              >
+                <Menu size={19} />
+              </IconButton>
+            </MobileHeaderActions>
+          </MobileHeaderRow>
+
           <MonthSelector>
             <MonthButton
               aria-label="Mês anterior"
               onClick={() => setSelectedMonth(shiftMonthKey(selectedMonth, -1))}
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={18} />
             </MonthButton>
             <MonthLabel>{formatMonthLabel(selectedMonth)}</MonthLabel>
             <MonthButton
               aria-label="Próximo mês"
               onClick={() => setSelectedMonth(shiftMonthKey(selectedMonth, 1))}
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={18} />
             </MonthButton>
           </MonthSelector>
 
-          <TopActions>
+          <DesktopTopActions>
             <Button onClick={onOpenNewTransaction}>
               <Plus size={16} /> Novo Lançamento
             </Button>
-          </TopActions>
+          </DesktopTopActions>
         </TopBar>
 
         <Content>
@@ -466,6 +654,13 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         </Content>
       </MainArea>
 
+      <MobileFab
+        aria-label="Adicionar novo lançamento"
+        onClick={onOpenNewTransaction}
+      >
+        <Plus size={26} />
+      </MobileFab>
+
       <MobileNav aria-label="Navegação mobile">
         {NAV_ITEMS.map((item) => (
           <MobileNavButton
@@ -478,6 +673,30 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           </MobileNavButton>
         ))}
       </MobileNav>
+
+      {mobileMenuOpen && (
+        <DrawerBackdrop onClick={() => setMobileMenuOpen(false)}>
+          <DrawerPanel onClick={(e) => e.stopPropagation()}>
+            <DrawerHeader>
+              <MobileBrandGroup>
+                <BrandLogo $compact>
+                  <Flame size={18} />
+                </BrandLogo>
+                <BrandTitle $compact>
+                  Fenix<span>Money</span>
+                </BrandTitle>
+              </MobileBrandGroup>
+              <IconButton
+                aria-label="Fechar menu"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <X size={18} />
+              </IconButton>
+            </DrawerHeader>
+            {renderAccountAndBackup()}
+          </DrawerPanel>
+        </DrawerBackdrop>
+      )}
     </Shell>
   );
 };

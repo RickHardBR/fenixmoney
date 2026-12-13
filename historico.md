@@ -119,3 +119,32 @@
 - **ESLint (`npm run lint`):** Aprovado (0 erros).
 - **Testes (`npm test`):** 10/10 arquivos de teste aprovados.
 - **Build (`npm run build`):** Aprovado (`tsc -b && vite build`).
+
+---
+
+## 13/12/2026 — Reformulação Completa da Experiência Mobile
+
+### Resumo do que foi alterado
+- **Header e Navegação Mobile (`src/components/AppLayout.tsx`):**
+  - Adicionado cabeçalho mobile dedicado com logo **FenixMoney**, indicador de conexão Supabase e botão de menu que abre o **Drawer de Conta e Backup** (acesso a Login/Logout Supabase, Backup JSON, Exportar CSV e Restaurar Backup no celular).
+  - Adicionado **botão flutuante (FAB `+`)** no canto inferior direito para lançamento rápido no mobile e seletor de mês em largura total.
+  - Barra de navegação inferior (`MobileNav`) ajustada com `safe-area-inset-bottom`, área de toque confortável e destaque ativo.
+- **Dashboard Mobile (`src/components/Dashboard.tsx`):**
+  - Grid 2×2 compacto para KPIs no mobile com **Saldo Atual** e **Livre para Gastar** em destaque largura total; linhas de próximas contas reorganizadas em layout empilhado limpo.
+- **Modal em Bottom Sheet e Inputs Mobile (`src/components/TransactionModal.tsx`, `src/components/ui/Primitives.ts`):**
+  - Modal de novo lançamento transformado em **Bottom Sheet** no mobile com botões de rodapé em 2 colunas e inputs com `font-size: 16px` / `min-height: 44px` para evitar zoom automático no iOS Safari.
+- **Extrato e Contas a Pagar/Receber (`src/components/TransactionsView.tsx`, `src/components/BillsView.tsx`):**
+  - Cartões de lançamento e vencimento reorganizados no mobile com valor à esquerda e ações alinhadas à direita; pílulas de filtro com scroll horizontal suave.
+- **Viewport e GlobalStyle (`index.html`, `src/styles/GlobalStyle.ts`):**
+  - Adicionado `viewport-fit=cover`, `overflow-x: hidden` e `-webkit-tap-highlight-color: transparent`.
+
+### Principais arquivos impactados
+- `index.html`, `src/styles/GlobalStyle.ts`, `src/components/ui/Primitives.ts`
+- `src/components/AppLayout.tsx`, `src/components/AppLayout.test.tsx`
+- `src/components/Dashboard.tsx`, `src/components/TransactionModal.tsx`
+- `src/components/TransactionsView.tsx`, `src/components/BillsView.tsx`
+
+### Status dos testes e build
+- **ESLint (`npm run lint`):** Aprovado (0 erros).
+- **Testes (`npm test`):** 10/10 arquivos de teste aprovados.
+- **Build (`npm run build`):** Aprovado (`tsc -b && vite build`).
