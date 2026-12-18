@@ -1,8 +1,19 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
-import { CheckCircle2, CreditCard as CardIcon, Plus, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  CreditCard as CardIcon,
+  Pencil,
+  Plus,
+  PlusCircle,
+  Trash2,
+} from 'lucide-react';
+import { Transaction } from '../types/finance';
 import { useFinance } from '../context/FinanceContext';
-import { formatCurrency } from '../utils/format';
+import { formatCurrency, formatDate } from '../utils/format';
+import { getCardInvoiceTransactions, getInvoiceDueDate } from '../utils/invoice';
 import {
   Badge,
   Button,
@@ -51,13 +62,51 @@ const ProgressFill = styled.div<{ $percent: number; $color: string }>`
   transition: width 0.25s ease;
 `;
 
-export const CardsView: React.FC = () => {
-  const { state, selectedMonth, addCreditCard, deleteCreditCard, payCardInvoice } = useFinance();
+const InvoiceItemsList = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid ${({ theme }) => theme.colors.borderSubtle};
+`;
 
+const InvoiceItemRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme }) => theme.colors.bg};
+  border: 1px solid ${({ theme }) => theme.colors.borderSubtle};
+  flex-wrap: wrap;
+`;
+
+interface CardsViewProps {
+  onNewCardTransaction?: (cardId: string) => void;
+  onEditTransaction?: (tx: Transaction) => void;
+  onAddAmountTransaction?: (tx: Transaction) => void;
+}
+
+export const CardsView: React.FC<CardsViewProps> = ({
+  onNewCardTransaction,
+  onEditTransaction,
+  onAddAmountTransaction,
+}) => {
+  const {
+    state,
+    selectedMonth,
+    addCreditCard,
+    deleteCreditCard,
+    payCardInvoice,
+    deleteTransaction,
+  } = useFinance();
+
+  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [limit, setLimit] = useState('3000');
-  const [closingDay, setClosingDay] = useState('5');
-  const [dueDay, setDueDay] = useState('12');
+  const [closingDay, setClosingDay] = useState('18');
+  const [dueDay, setDueDay] = useState('25');
   const [walletId, setWalletId] = useState(state.wallets[0]?.id ?? '');
   const [color, setColor] = useState('#8b5cf6');
 
@@ -84,22 +133,26 @@ export const CardsView: React.FC = () => {
       ) : (
         <CardsGrid>
           {state.creditCards.map((card) => {
-            const monthTxs = state.transactions.filter(
-              (tx) => tx.creditCardId === card.id && tx.date.startsWith(selectedMonth)
+            const invoiceTxs = getCardInvoiceTransactions(
+              state.transactions,
+              card,
+              selectedMonth
             );
-            const invoiceTotal = monthTxs.reduce((sum, tx) => sum + tx.amount, 0);
-            const pendingInvoice = monthTxs
+            const invoiceTotal = invoiceTxs.reduce((sum, tx) => sum + tx.amount, 0);
+            const pendingInvoice = invoiceTxs
               .filter((tx) => tx.status === 'pending')
               .reduce((sum, tx) => sum + tx.amount, 0);
+            const dueDate = getInvoiceDueDate(selectedMonth, card);
             const totalPendingLimitUsed = state.transactions
               .filter((tx) => tx.creditCardId === card.id && tx.status === 'pending')
               .reduce((sum, tx) => sum + tx.amount, 0);
             const available = Math.max(0, card.limit - totalPendingLimitUsed);
             const usagePercent = card.limit > 0 ? (totalPendingLimitUsed / card.limit) * 100 : 0;
+            const isExpanded = expandedCardId === card.id;
 
             return (
               <CreditCardBox key={card.id} $accent={card.color}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <CardIcon size={18} color={card.color} />
                     <strong>{card.name}</strong>
@@ -111,8 +164,13 @@ export const CardsView: React.FC = () => {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
                   <div>
-                    <div style={{ fontSize: 12, color: '#9aa5b8' }}>Fatura do Mês</div>
+                    <div style={{ fontSize: 12, color: '#9aa5b8' }}>
+                      Fatura do Mês ({invoiceTxs.length} {invoiceTxs.length === 1 ? 'item' : 'itens'})
+                    </div>
                     <strong style={{ fontSize: 22 }}>{formatCurrency(invoiceTotal)}</strong>
+                    <div style={{ fontSize: 11, color: '#9aa5b8', marginTop: 2 }}>
+                      Vencimento: {formatDate(dueDate)}
+                    </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontSize: 12, color: '#9aa5b8' }}>Limite Disponível</div>
@@ -136,6 +194,8 @@ export const CardsView: React.FC = () => {
                       fontSize: 11,
                       color: '#6b768c',
                       marginTop: 6,
+                      gap: 8,
+                      flexWrap: 'wrap',
                     }}
                   >
                     <span>
@@ -145,15 +205,34 @@ export const CardsView: React.FC = () => {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <Button
-                    $variant="success"
-                    $size="sm"
-                    disabled={pendingInvoice === 0}
-                    onClick={() => payCardInvoice(card.id, selectedMonth)}
-                  >
-                    <CheckCircle2 size={14} /> Pagar Fatura do Mês
-                  </Button>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {onNewCardTransaction && (
+                      <Button
+                        $variant="primary"
+                        $size="sm"
+                        onClick={() => onNewCardTransaction(card.id)}
+                      >
+                        <Plus size={14} /> Lançar na Fatura
+                      </Button>
+                    )}
+                    <Button
+                      $variant="secondary"
+                      $size="sm"
+                      onClick={() => setExpandedCardId(isExpanded ? null : card.id)}
+                    >
+                      {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      Ver Itens ({invoiceTxs.length})
+                    </Button>
+                    <Button
+                      $variant="success"
+                      $size="sm"
+                      disabled={pendingInvoice === 0}
+                      onClick={() => payCardInvoice(card.id, selectedMonth)}
+                    >
+                      <CheckCircle2 size={14} /> Pagar Fatura
+                    </Button>
+                  </div>
                   <Button
                     $variant="danger"
                     $size="sm"
@@ -163,6 +242,60 @@ export const CardsView: React.FC = () => {
                     <Trash2 size={14} />
                   </Button>
                 </div>
+
+                {isExpanded && (
+                  <InvoiceItemsList>
+                    {invoiceTxs.length === 0 ? (
+                      <div style={{ fontSize: 12, color: '#9aa5b8', padding: '8px 0' }}>
+                        Nenhuma compra lançada nesta fatura ainda. Compras feitas até o dia {card.closingDay} entram aqui automaticamente.
+                      </div>
+                    ) : (
+                      invoiceTxs.map((tx) => (
+                        <InvoiceItemRow key={tx.id}>
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: 13 }}>{tx.description}</div>
+                            <div style={{ fontSize: 11, color: '#9aa5b8' }}>
+                              Compra em {formatDate(tx.date)} • {tx.status === 'paid' ? 'Pago' : 'Em aberto'}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <strong style={{ color: '#ef4444', fontSize: 13 }}>
+                              {formatCurrency(tx.amount)}
+                            </strong>
+                            {onAddAmountTransaction && (
+                              <Button
+                                $variant="ghost"
+                                $size="sm"
+                                aria-label={`Acrescentar valor em ${tx.description}`}
+                                onClick={() => onAddAmountTransaction(tx)}
+                              >
+                                <PlusCircle size={14} />
+                              </Button>
+                            )}
+                            {onEditTransaction && (
+                              <Button
+                                $variant="ghost"
+                                $size="sm"
+                                aria-label={`Editar ${tx.description}`}
+                                onClick={() => onEditTransaction(tx)}
+                              >
+                                <Pencil size={14} />
+                              </Button>
+                            )}
+                            <Button
+                              $variant="danger"
+                              $size="sm"
+                              aria-label={`Excluir ${tx.description}`}
+                              onClick={() => deleteTransaction(tx.id)}
+                            >
+                              <Trash2 size={13} />
+                            </Button>
+                          </div>
+                        </InvoiceItemRow>
+                      ))
+                    )}
+                  </InvoiceItemsList>
+                )}
               </CreditCardBox>
             );
           })}

@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { X } from 'lucide-react';
-import { PaymentMethod, TransactionStatus, TransactionType } from '../types/finance';
+import {
+  PaymentMethod,
+  Transaction,
+  TransactionStatus,
+  TransactionType,
+} from '../types/finance';
 import { useFinance } from '../context/FinanceContext';
 import { getTodayIso } from '../utils/format';
 import {
@@ -101,6 +106,26 @@ const Form = styled.form`
   gap: 14px;
 `;
 
+const TextArea = styled.textarea`
+  width: 100%;
+  min-height: 68px;
+  resize: vertical;
+  background: ${({ theme }) => theme.colors.bg};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  padding: 10px 12px;
+  color: ${({ theme }) => theme.colors.text};
+  outline: none;
+
+  @media (max-width: 600px) {
+    font-size: 16px;
+  }
+
+  &:focus {
+    border-color: ${({ theme }) => theme.colors.primary};
+  }
+`;
+
 const CheckboxRow = styled.label`
   display: inline-flex;
   align-items: center;
@@ -126,14 +151,19 @@ interface TransactionModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultType?: TransactionType;
+  defaultCardId?: string;
+  editingTransaction?: Transaction | null;
 }
 
 export const TransactionModal: React.FC<TransactionModalProps> = ({
   isOpen,
   onClose,
   defaultType = 'expense',
+  defaultCardId,
+  editingTransaction = null,
 }) => {
-  const { state, addTransaction } = useFinance();
+  const { state, addTransaction, updateTransaction } = useFinance();
+  const isEditing = Boolean(editingTransaction);
 
   const [type, setType] = useState<TransactionType>(defaultType);
   const [description, setDescription] = useState('');
@@ -148,6 +178,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [creditCardId, setCreditCardId] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [person, setPerson] = useState('');
+  const [notes, setNotes] = useState('');
   const [installments, setInstallments] = useState(1);
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringMonths, setRecurringMonths] = useState(6);
@@ -157,19 +188,49 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   );
 
   useEffect(() => {
-    if (isOpen) {
-      setType(defaultType);
-      setDate(getTodayIso());
-      setDescription('');
-      setAmount('');
-      setPerson('');
+    if (!isOpen) return;
+
+    if (editingTransaction) {
+      setType(editingTransaction.type);
+      setDescription(editingTransaction.description);
+      setAmount(String(editingTransaction.amount));
+      setDate(editingTransaction.date);
+      setStatus(editingTransaction.status);
+      setPaymentMethod(editingTransaction.paymentMethod);
+      setWalletId(editingTransaction.walletId);
+      setDestinationWalletId(
+        editingTransaction.destinationWalletId ?? state.wallets[1]?.id ?? state.wallets[0]?.id ?? ''
+      );
+      setCreditCardId(editingTransaction.creditCardId ?? '');
+      setCategoryId(editingTransaction.categoryId);
+      setPerson(editingTransaction.person ?? '');
+      setNotes(editingTransaction.notes ?? '');
       setInstallments(1);
-      setIsRecurring(false);
-      setCreditCardId('');
-      setWalletId(state.wallets[0]?.id ?? '');
-      setDestinationWalletId(state.wallets[1]?.id ?? state.wallets[0]?.id ?? '');
+      setIsRecurring(Boolean(editingTransaction.isRecurring));
+      return;
     }
-  }, [isOpen, defaultType, state.wallets]);
+
+    setType(defaultType);
+    setDate(getTodayIso());
+    setDescription('');
+    setAmount('');
+    setPerson('');
+    setNotes('');
+    setInstallments(1);
+    setIsRecurring(false);
+    setWalletId(state.wallets[0]?.id ?? '');
+    setDestinationWalletId(state.wallets[1]?.id ?? state.wallets[0]?.id ?? '');
+
+    if (defaultCardId) {
+      setPaymentMethod('credit');
+      setCreditCardId(defaultCardId);
+      setStatus('pending');
+    } else {
+      setPaymentMethod('pix');
+      setCreditCardId('');
+      setStatus('paid');
+    }
+  }, [isOpen, defaultType, defaultCardId, editingTransaction, state.wallets]);
 
   useEffect(() => {
     const firstCat = filteredCategories[0]?.id ?? '';
@@ -187,34 +248,58 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       return;
     }
 
-    addTransaction({
-      description: description.trim(),
-      amount: numericAmount,
-      type,
-      status,
-      date,
-      categoryId: type === 'transfer' ? 'cat_outros_exp' : categoryId,
-      walletId,
-      destinationWalletId: type === 'transfer' ? destinationWalletId : undefined,
-      creditCardId:
-        type === 'expense' && paymentMethod === 'credit' && creditCardId
-          ? creditCardId
-          : undefined,
-      paymentMethod: type === 'transfer' ? 'transfer' : paymentMethod,
-      person,
-      installments: type !== 'transfer' ? installments : 1,
-      isRecurring: type !== 'transfer' ? isRecurring : false,
-      recurringMonths,
-    });
+    const resolvedCardId =
+      type === 'expense' && paymentMethod === 'credit' && creditCardId
+        ? creditCardId
+        : undefined;
+
+    if (editingTransaction) {
+      updateTransaction(editingTransaction.id, {
+        description: description.trim(),
+        amount: numericAmount,
+        type,
+        status,
+        date,
+        categoryId: type === 'transfer' ? 'cat_outros_exp' : categoryId,
+        walletId,
+        destinationWalletId: type === 'transfer' ? destinationWalletId : undefined,
+        creditCardId: resolvedCardId,
+        paymentMethod: type === 'transfer' ? 'transfer' : paymentMethod,
+        person: person.trim() || undefined,
+        notes: notes.trim() || undefined,
+      });
+    } else {
+      addTransaction({
+        description: description.trim(),
+        amount: numericAmount,
+        type,
+        status,
+        date,
+        categoryId: type === 'transfer' ? 'cat_outros_exp' : categoryId,
+        walletId,
+        destinationWalletId: type === 'transfer' ? destinationWalletId : undefined,
+        creditCardId: resolvedCardId,
+        paymentMethod: type === 'transfer' ? 'transfer' : paymentMethod,
+        person,
+        notes,
+        installments: type !== 'transfer' ? installments : 1,
+        isRecurring: type !== 'transfer' ? isRecurring : false,
+        recurringMonths,
+      });
+    }
 
     onClose();
   };
 
   return (
-    <Overlay role="dialog" aria-modal="true" aria-label="Novo Lançamento">
+    <Overlay
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEditing ? 'Editar Lançamento' : 'Novo Lançamento'}
+    >
       <ModalCard>
         <ModalHeader>
-          <ModalTitle>Novo Lançamento</ModalTitle>
+          <ModalTitle>{isEditing ? 'Editar Lançamento' : 'Novo Lançamento'}</ModalTitle>
           <Button $variant="ghost" $size="sm" aria-label="Fechar modal" onClick={onClose}>
             <X size={18} />
           </Button>
@@ -275,7 +360,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </FormField>
 
             <FormField>
-              <Label htmlFor="tx-date">Data / Vencimento</Label>
+              <Label htmlFor="tx-date">Data da Compra / Vencimento</Label>
               <Input
                 id="tx-date"
                 type="date"
@@ -364,8 +449,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     const next = e.target.value as PaymentMethod;
                     setPaymentMethod(next);
                     if (next === 'credit' && state.creditCards[0]) {
-                      setCreditCardId(state.creditCards[0].id);
-                      setStatus('pending');
+                      setCreditCardId(creditCardId || state.creditCards[0].id);
+                      if (!isEditing) setStatus('pending');
                     } else {
                       setCreditCardId('');
                     }
@@ -384,7 +469,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
           {type === 'expense' && paymentMethod === 'credit' && state.creditCards.length > 0 && (
             <FormField>
-              <Label htmlFor="tx-card">Cartão de Crédito</Label>
+              <Label htmlFor="tx-card">Cartão de Crédito (agrupa na fatura pelo dia de fechamento)</Label>
               <Select
                 id="tx-card"
                 value={creditCardId}
@@ -392,7 +477,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               >
                 {state.creditCards.map((card) => (
                   <option key={card.id} value={card.id}>
-                    {card.name}
+                    {card.name} (fecha dia {card.closingDay} • vence dia {card.dueDay})
                   </option>
                 ))}
               </Select>
@@ -400,7 +485,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           )}
 
           {type !== 'transfer' && (
-            <FormGrid>
+            <FormGrid $columns={isEditing ? 1 : 2}>
               <FormField>
                 <Label htmlFor="tx-person">Pessoa / Contato (opcional)</Label>
                 <Input
@@ -411,22 +496,34 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 />
               </FormField>
 
-              <FormField>
-                <Label htmlFor="tx-installments">Parcelas</Label>
-                <Input
-                  id="tx-installments"
-                  type="number"
-                  min={1}
-                  max={48}
-                  value={installments}
-                  disabled={isRecurring}
-                  onChange={(e) => setInstallments(Math.max(1, Number(e.target.value)))}
-                />
-              </FormField>
+              {!isEditing && (
+                <FormField>
+                  <Label htmlFor="tx-installments">Parcelas</Label>
+                  <Input
+                    id="tx-installments"
+                    type="number"
+                    min={1}
+                    max={48}
+                    value={installments}
+                    disabled={isRecurring}
+                    onChange={(e) => setInstallments(Math.max(1, Number(e.target.value)))}
+                  />
+                </FormField>
+              )}
             </FormGrid>
           )}
 
-          {type !== 'transfer' && installments === 1 && (
+          <FormField>
+            <Label htmlFor="tx-notes">Observações / Histórico de Acréscimos (opcional)</Label>
+            <TextArea
+              id="tx-notes"
+              placeholder="Detalhes adicionais..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </FormField>
+
+          {!isEditing && type !== 'transfer' && installments === 1 && (
             <FormGrid>
               <CheckboxRow>
                 <input
@@ -457,7 +554,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <Button type="button" $variant="secondary" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit">Salvar Lançamento</Button>
+            <Button type="submit">
+              {isEditing ? 'Salvar Alterações' : 'Salvar Lançamento'}
+            </Button>
           </Footer>
         </Form>
       </ModalCard>

@@ -1,8 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import styled from 'styled-components';
-import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, CheckCircle2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  CreditCard as CardIcon,
+  Pencil,
+  PlusCircle,
+} from 'lucide-react';
+import { Transaction } from '../types/finance';
 import { useFinance } from '../context/FinanceContext';
-import { formatCurrency, formatDate, getDaysDifference } from '../utils/format';
+import {
+  formatCurrency,
+  formatDate,
+  formatMonthLabel,
+  getDaysDifference,
+} from '../utils/format';
+import { buildConsolidatedInvoices, ConsolidatedInvoice } from '../utils/invoice';
 import {
   Badge,
   Button,
@@ -74,27 +91,37 @@ const BillList = styled.div`
 
 const BillRow = styled.div`
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  gap: 10px;
   padding: 14px;
   border-radius: ${({ theme }) => theme.radii.md};
   background: ${({ theme }) => theme.colors.bg};
   border: 1px solid ${({ theme }) => theme.colors.borderSubtle};
+
+  @media (max-width: 600px) {
+    padding: 12px;
+  }
+`;
+
+const BillMainLine = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   flex-wrap: wrap;
 
   @media (max-width: 600px) {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
-    padding: 12px;
   }
 `;
 
 const BillActions = styled.div`
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
 
   @media (max-width: 600px) {
     width: 100%;
@@ -104,50 +131,117 @@ const BillActions = styled.div`
   }
 `;
 
+const SubItemsBox = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed ${({ theme }) => theme.colors.border};
+`;
+
+const SubItemRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: ${({ theme }) => theme.colors.textSecondary};
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: ${({ theme }) => theme.colors.surface};
+`;
+
 type BillFilter = 'pending_all' | 'payable' | 'receivable' | 'overdue' | 'next7' | 'settled';
 
-export const BillsView: React.FC = () => {
-  const { state, toggleTransactionStatus } = useFinance();
+type AgendaEntry =
+  | { kind: 'single'; dueDate: string; tx: Transaction }
+  | { kind: 'invoice'; dueDate: string; invoice: ConsolidatedInvoice };
+
+interface BillsViewProps {
+  onEditTransaction?: (tx: Transaction) => void;
+  onAddAmountTransaction?: (tx: Transaction) => void;
+}
+
+export const BillsView: React.FC<BillsViewProps> = ({
+  onEditTransaction,
+  onAddAmountTransaction,
+}) => {
+  const { state, toggleTransactionStatus, payCardInvoice } = useFinance();
   const [filter, setFilter] = useState<BillFilter>('pending_all');
+  const [expandedInvoiceId, setExpandedInvoiceId] = useState<string | null>(null);
+
+  const consolidatedInvoices = useMemo(
+    () => buildConsolidatedInvoices(state.transactions, state.creditCards),
+    [state.transactions, state.creditCards]
+  );
 
   const stats = useMemo(() => {
-    const pending = state.transactions.filter(
-      (tx) => tx.status === 'pending' && tx.type !== 'transfer'
+    const pendingDirect = state.transactions.filter(
+      (tx) => tx.status === 'pending' && tx.type !== 'transfer' && !tx.creditCardId
     );
-    const toPay = pending
-      .filter((tx) => tx.type === 'expense')
-      .reduce((sum, tx) => sum + tx.amount, 0);
-    const toReceive = pending
+    const pendingInvoices = consolidatedInvoices.filter((inv) => inv.status === 'pending');
+
+    const toPay =
+      pendingDirect
+        .filter((tx) => tx.type === 'expense')
+        .reduce((sum, tx) => sum + tx.amount, 0) +
+      pendingInvoices.reduce((sum, inv) => sum + inv.pendingAmount, 0);
+
+    const toReceive = pendingDirect
       .filter((tx) => tx.type === 'income')
       .reduce((sum, tx) => sum + tx.amount, 0);
-    const overdueCount = pending.filter((tx) => getDaysDifference(tx.date) < 0).length;
+
+    const overdueCount =
+      pendingDirect.filter((tx) => getDaysDifference(tx.date) < 0).length +
+      pendingInvoices.filter((inv) => getDaysDifference(inv.dueDate) < 0).length;
 
     return { toPay, toReceive, overdueCount };
-  }, [state.transactions]);
+  }, [state.transactions, consolidatedInvoices]);
 
-  const bills = useMemo(() => {
-    return state.transactions
-      .filter((tx) => tx.type !== 'transfer')
-      .filter((tx) => {
-        const diff = getDaysDifference(tx.date);
-        switch (filter) {
-          case 'payable':
-            return tx.status === 'pending' && tx.type === 'expense';
-          case 'receivable':
-            return tx.status === 'pending' && tx.type === 'income';
-          case 'overdue':
-            return tx.status === 'pending' && diff < 0;
-          case 'next7':
-            return tx.status === 'pending' && diff >= 0 && diff <= 7;
-          case 'settled':
-            return tx.status === 'paid';
-          case 'pending_all':
-          default:
-            return tx.status === 'pending';
+  const entries = useMemo(() => {
+    const matchesFilter = (
+      status: 'paid' | 'pending',
+      type: 'income' | 'expense',
+      dueDate: string
+    ) => {
+      const diff = getDaysDifference(dueDate);
+      switch (filter) {
+        case 'payable':
+          return status === 'pending' && type === 'expense';
+        case 'receivable':
+          return status === 'pending' && type === 'income';
+        case 'overdue':
+          return status === 'pending' && diff < 0;
+        case 'next7':
+          return status === 'pending' && diff >= 0 && diff <= 7;
+        case 'settled':
+          return status === 'paid';
+        case 'pending_all':
+        default:
+          return status === 'pending';
+      }
+    };
+
+    const list: AgendaEntry[] = [];
+
+    // Contas normais (sem cartão de crédito)
+    state.transactions
+      .filter((tx) => tx.type !== 'transfer' && !tx.creditCardId)
+      .forEach((tx) => {
+        if (matchesFilter(tx.status, tx.type === 'income' ? 'income' : 'expense', tx.date)) {
+          list.push({ kind: 'single', dueDate: tx.date, tx });
         }
-      })
-      .sort((a, b) => a.date.localeCompare(b.date));
-  }, [state.transactions, filter]);
+      });
+
+    // Faturas consolidadas de cartão de crédito
+    consolidatedInvoices.forEach((invoice) => {
+      if (matchesFilter(invoice.status, 'expense', invoice.dueDate)) {
+        list.push({ kind: 'invoice', dueDate: invoice.dueDate, invoice });
+      }
+    });
+
+    return list.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  }, [state.transactions, consolidatedInvoices, filter]);
 
   return (
     <div>
@@ -206,47 +300,138 @@ export const BillsView: React.FC = () => {
           </Pill>
         </FilterPills>
 
-        {bills.length === 0 ? (
+        {entries.length === 0 ? (
           <EmptyState>Nenhuma conta encontrada neste filtro.</EmptyState>
         ) : (
           <BillList>
-            {bills.map((tx) => {
+            {entries.map((entry) => {
+              if (entry.kind === 'invoice') {
+                const { invoice } = entry;
+                const diff = getDaysDifference(invoice.dueDate);
+                const isOverdue = invoice.status === 'pending' && diff < 0;
+                const isToday = invoice.status === 'pending' && diff === 0;
+                const isExpanded = expandedInvoiceId === invoice.id;
+
+                return (
+                  <BillRow key={invoice.id}>
+                    <BillMainLine>
+                      <div>
+                        <div style={{ fontWeight: 700, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <CardIcon size={15} color={invoice.card.color} />
+                          Fatura {invoice.card.name} — {formatMonthLabel(invoice.invoiceMonth)}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#9aa5b8', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                          <span>Vencimento: {formatDate(invoice.dueDate)}</span>
+                          <span>• {invoice.transactions.length} {invoice.transactions.length === 1 ? 'compra' : 'compras'}</span>
+                          <Badge $tone="transfer">Fatura Consolidada</Badge>
+                          {isOverdue && <Badge $tone="expense">Vencida há {Math.abs(diff)} dia(s)</Badge>}
+                          {isToday && <Badge $tone="warning">Vence hoje</Badge>}
+                        </div>
+                      </div>
+
+                      <BillActions>
+                        <strong style={{ color: '#ef4444', fontSize: 15 }}>
+                          - {formatCurrency(invoice.totalAmount)}
+                        </strong>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <Button
+                            $variant="secondary"
+                            $size="sm"
+                            onClick={() => setExpandedInvoiceId(isExpanded ? null : invoice.id)}
+                          >
+                            {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                            Itens
+                          </Button>
+                          {invoice.status === 'pending' && (
+                            <Button
+                              $variant="success"
+                              $size="sm"
+                              onClick={() => payCardInvoice(invoice.card.id, invoice.invoiceMonth)}
+                            >
+                              <CheckCircle2 size={14} /> Pagar Fatura
+                            </Button>
+                          )}
+                        </div>
+                      </BillActions>
+                    </BillMainLine>
+
+                    {isExpanded && (
+                      <SubItemsBox>
+                        {invoice.transactions.map((tx) => (
+                          <SubItemRow key={tx.id}>
+                            <span>
+                              {formatDate(tx.date)} • <strong style={{ color: '#f3f5f9' }}>{tx.description}</strong>
+                            </span>
+                            <strong style={{ color: '#ef4444' }}>{formatCurrency(tx.amount)}</strong>
+                          </SubItemRow>
+                        ))}
+                      </SubItemsBox>
+                    )}
+                  </BillRow>
+                );
+              }
+
+              const { tx } = entry;
               const diff = getDaysDifference(tx.date);
               const isOverdue = tx.status === 'pending' && diff < 0;
               const isToday = tx.status === 'pending' && diff === 0;
 
               return (
                 <BillRow key={tx.id}>
-                  <div>
-                    <div style={{ fontWeight: 600, marginBottom: 4 }}>{tx.description}</div>
-                    <div style={{ fontSize: 12, color: '#9aa5b8', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <span>Vencimento: {formatDate(tx.date)}</span>
-                      {tx.person && <span>• Contato: {tx.person}</span>}
-                      <Badge $tone={tx.type === 'income' ? 'income' : 'expense'}>
-                        {tx.type === 'income' ? 'A Receber' : 'A Pagar'}
-                      </Badge>
-                      {isOverdue && <Badge $tone="expense">Vencida há {Math.abs(diff)} dia(s)</Badge>}
-                      {isToday && <Badge $tone="warning">Vence hoje</Badge>}
+                  <BillMainLine>
+                    <div>
+                      <div style={{ fontWeight: 600, marginBottom: 4 }}>{tx.description}</div>
+                      <div style={{ fontSize: 12, color: '#9aa5b8', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span>Vencimento: {formatDate(tx.date)}</span>
+                        {tx.person && <span>• Contato: {tx.person}</span>}
+                        <Badge $tone={tx.type === 'income' ? 'income' : 'expense'}>
+                          {tx.type === 'income' ? 'A Receber' : 'A Pagar'}
+                        </Badge>
+                        {isOverdue && <Badge $tone="expense">Vencida há {Math.abs(diff)} dia(s)</Badge>}
+                        {isToday && <Badge $tone="warning">Vence hoje</Badge>}
+                      </div>
                     </div>
-                  </div>
 
-                  <BillActions>
-                    <strong style={{ color: tx.type === 'income' ? '#10b981' : '#ef4444', fontSize: 15 }}>
-                      {tx.type === 'income' ? '+' : '-'} {formatCurrency(tx.amount)}
-                    </strong>
-                    <Button
-                      $variant={tx.status === 'paid' ? 'secondary' : 'success'}
-                      $size="sm"
-                      onClick={() => toggleTransactionStatus(tx.id)}
-                    >
-                      <CheckCircle2 size={14} />
-                      {tx.status === 'paid'
-                        ? 'Reabrir'
-                        : tx.type === 'income'
-                          ? 'Receber'
-                          : 'Pagar'}
-                    </Button>
-                  </BillActions>
+                    <BillActions>
+                      <strong style={{ color: tx.type === 'income' ? '#10b981' : '#ef4444', fontSize: 15 }}>
+                        {tx.type === 'income' ? '+' : '-'} {formatCurrency(tx.amount)}
+                      </strong>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {onAddAmountTransaction && (
+                          <Button
+                            $variant="ghost"
+                            $size="sm"
+                            aria-label={`Acrescentar valor em ${tx.description}`}
+                            onClick={() => onAddAmountTransaction(tx)}
+                          >
+                            <PlusCircle size={14} />
+                          </Button>
+                        )}
+                        {onEditTransaction && (
+                          <Button
+                            $variant="ghost"
+                            $size="sm"
+                            aria-label={`Editar ${tx.description}`}
+                            onClick={() => onEditTransaction(tx)}
+                          >
+                            <Pencil size={14} />
+                          </Button>
+                        )}
+                        <Button
+                          $variant={tx.status === 'paid' ? 'secondary' : 'success'}
+                          $size="sm"
+                          onClick={() => toggleTransactionStatus(tx.id)}
+                        >
+                          <CheckCircle2 size={14} />
+                          {tx.status === 'paid'
+                            ? 'Reabrir'
+                            : tx.type === 'income'
+                              ? 'Receber'
+                              : 'Pagar'}
+                        </Button>
+                      </div>
+                    </BillActions>
+                  </BillMainLine>
                 </BillRow>
               );
             })}

@@ -12,10 +12,13 @@ import { createInitialFinanceState } from '../data/defaultData';
 import { useAuth } from './AuthContext';
 import {
   addMonthsToIsoDate,
+  formatCurrency,
+  formatDate,
   generateId,
   getCurrentMonthKey,
   getTodayIso,
 } from '../utils/format';
+import { getInvoiceMonthForTransaction } from '../utils/invoice';
 
 export interface NewTransactionInput {
   description: string;
@@ -45,6 +48,7 @@ interface FinanceContextValue {
   syncLocalDataToCloud: () => Promise<void>;
   addTransaction: (input: NewTransactionInput) => void;
   updateTransaction: (id: string, updates: Partial<Transaction>) => void;
+  addAmountToTransaction: (id: string, delta: number, reason?: string) => void;
   toggleTransactionStatus: (id: string) => void;
   deleteTransaction: (id: string) => void;
   addWallet: (wallet: Omit<Wallet, 'id'>) => void;
@@ -241,21 +245,41 @@ export const FinanceProvider: React.FC<FinanceProviderProps> = ({
   };
 
   const updateTransaction = (id: string, updates: Partial<Transaction>) => {
-    let updatedTx: Transaction | null = null;
+    const existing = state.transactions.find((tx) => tx.id === id);
+    if (!existing) return;
+    const updatedTx: Transaction = { ...existing, ...updates };
+
     setState((prev) => ({
       ...prev,
-      transactions: prev.transactions.map((tx) => {
-        if (tx.id === id) {
-          updatedTx = { ...tx, ...updates };
-          return updatedTx;
-        }
-        return tx;
-      }),
+      transactions: prev.transactions.map((tx) => (tx.id === id ? updatedTx : tx)),
     }));
 
-    if (user && updatedTx) {
-      const target = updatedTx;
-      runCloudOp(() => supabaseFinanceRepository.upsertTransactions(user.id, [target]));
+    if (user) {
+      runCloudOp(() => supabaseFinanceRepository.upsertTransactions(user.id, [updatedTx]));
+    }
+  };
+
+  const addAmountToTransaction = (id: string, delta: number, reason?: string) => {
+    if (Number.isNaN(delta) || delta <= 0) return;
+    const existing = state.transactions.find((tx) => tx.id === id);
+    if (!existing) return;
+
+    const todayLabel = formatDate(getTodayIso());
+    const entry = `[${todayLabel}] +${formatCurrency(delta)}${reason?.trim() ? ` (${reason.trim()})` : ''}`;
+    const nextNotes = existing.notes ? `${existing.notes}\n${entry}` : entry;
+    const updatedTx: Transaction = {
+      ...existing,
+      amount: Number((existing.amount + delta).toFixed(2)),
+      notes: nextNotes,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      transactions: prev.transactions.map((tx) => (tx.id === id ? updatedTx : tx)),
+    }));
+
+    if (user) {
+      runCloudOp(() => supabaseFinanceRepository.upsertTransactions(user.id, [updatedTx]));
     }
   };
 
@@ -355,11 +379,19 @@ export const FinanceProvider: React.FC<FinanceProviderProps> = ({
   };
 
   const payCardInvoice = (cardId: string, month: string) => {
+    const card = state.creditCards.find((c) => c.id === cardId);
     const changed: Transaction[] = [];
+
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.map((tx) => {
-        if (tx.creditCardId === cardId && tx.date.startsWith(month) && tx.status !== 'paid') {
+        const belongsToInvoice =
+          tx.creditCardId === cardId &&
+          (card
+            ? getInvoiceMonthForTransaction(tx.date, card) === month
+            : tx.date.startsWith(month));
+
+        if (belongsToInvoice && tx.status !== 'paid') {
           const updated: Transaction = { ...tx, status: 'paid' };
           changed.push(updated);
           return updated;
@@ -469,6 +501,7 @@ export const FinanceProvider: React.FC<FinanceProviderProps> = ({
       syncLocalDataToCloud,
       addTransaction,
       updateTransaction,
+      addAmountToTransaction,
       toggleTransactionStatus,
       deleteTransaction,
       addWallet,

@@ -44,7 +44,7 @@ describe('TransactionsView', () => {
 
     expect(screen.getByText(/Aluguel Residencial/i)).toBeInTheDocument();
 
-    const searchInput = screen.getByPlaceholderText(/Buscar descrição ou pessoa/i);
+    const searchInput = screen.getByPlaceholderText(/Buscar descrição/i);
     await user.type(searchInput, 'Supermercado');
 
     expect(screen.getByText(/Supermercado do Mês/i)).toBeInTheDocument();

@@ -187,3 +187,33 @@
 - **ESLint (`npm run lint`):** Aprovado (0 erros).
 - **Testes (`npm test`):** 10/10 arquivos de teste aprovados.
 - **Build (`npm run build`):** Aprovado (`tsc -b && vite build`).
+
+---
+
+## 18/12/2026 — Fatura Inteligente por Fechamento, Edição/+Acrescentar e Busca com Totalizador
+
+### Resumo do que foi alterado
+- **Fatura Inteligente por Dia de Fechamento (`src/utils/invoice.ts` + `src/utils/invoice.test.ts`):**
+  - Compras no cartão até o `closingDay` (ex.: dia 18) entram automaticamente na fatura do mês atual; compras após o fechamento entram automaticamente na fatura do mês seguinte.
+  - Cálculo automático da data de vencimento real (`dueDay < closingDay` avança para o mês seguinte) e consolidação de faturas por cartão e mês.
+- **Edição e "+ Acrescentar Valor" (`src/components/TransactionModal.tsx`, `src/components/AddAmountModal.tsx`, `src/context/FinanceContext.tsx`):**
+  - Adicionado modo de **Edição completa** em qualquer lançamento (incluindo vincular/desvincular cartão de crédito e editar observações).
+  - Adicionado modal rápido **"+ Acrescentar Valor"** (`AddAmountModal`) que soma o novo gasto ao lançamento existente e registra o histórico com data e motivo nas observações.
+- **Cartões e Contas a Pagar Consolidados (`src/components/CardsView.tsx`, `src/components/BillsView.tsx`):**
+  - Em **Cartões**, exibido total da fatura real do mês, data de vencimento, botão **"+ Lançar na Fatura"** e lista expansível de **Itens da Fatura** com edição, acréscimo e exclusão.
+  - Em **A Pagar e Receber**, lançamentos de cartão são consolidados em uma única linha por fatura (`Fatura Consolidada`) com expansão dos itens e pagamento da fatura em 1 clique.
+- **Busca Avançada com Totalizador (`src/components/TransactionsView.tsx`):**
+  - Novos filtros por **Período** (`Mês pela Data da Compra`, `Mês pela Fatura/Pagamento`, `Todos os Meses`) e por **Cartão / Carteira**.
+  - Barra totalizadora dinâmica exibindo quantidade de itens, receitas, despesas e saldo do filtro em tempo real.
+
+### Principais arquivos impactados
+- `src/utils/invoice.ts`, `src/utils/invoice.test.ts`
+- `src/context/FinanceContext.tsx`
+- `src/components/TransactionModal.tsx`, `src/components/AddAmountModal.tsx`, `src/components/AddAmountModal.test.tsx`
+- `src/components/CardsView.tsx`, `src/components/BillsView.tsx`, `src/components/TransactionsView.tsx`, `src/components/TransactionsView.test.tsx`
+- `src/App.tsx`
+
+### Status dos testes e build
+- **ESLint (`npm run lint`):** Aprovado (0 erros).
+- **Testes (`npm test`):** 12/12 arquivos de teste aprovados.
+- **Build (`npm run build`):** Aprovado (`tsc -b && vite build`).

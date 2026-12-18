@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ThemeProvider } from 'styled-components';
-import { ActiveTab } from './types/finance';
+import { ActiveTab, Transaction } from './types/finance';
 import { theme } from './styles/theme';
 import { GlobalStyle } from './styles/GlobalStyle';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -14,11 +14,33 @@ import { WalletsView } from './components/WalletsView';
 import { CardsView } from './components/CardsView';
 import { BudgetsView } from './components/BudgetsView';
 import { TransactionModal } from './components/TransactionModal';
+import { AddAmountModal } from './components/AddAmountModal';
 
 const FenixMoneyShell: React.FC = () => {
   const { user, loading, isCloudEnabled, useLocalOnly } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [defaultCardId, setDefaultCardId] = useState<string | undefined>(undefined);
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+  const [addingAmountTransaction, setAddingAmountTransaction] = useState<Transaction | null>(null);
+
+  const openNewModal = (cardId?: string) => {
+    setEditingTransaction(null);
+    setDefaultCardId(cardId);
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (tx: Transaction) => {
+    setDefaultCardId(undefined);
+    setEditingTransaction(tx);
+    setIsModalOpen(true);
+  };
+
+  const closeTransactionModal = () => {
+    setIsModalOpen(false);
+    setEditingTransaction(null);
+    setDefaultCardId(undefined);
+  };
 
   if (loading) {
     return (
@@ -45,21 +67,44 @@ const FenixMoneyShell: React.FC = () => {
       <AppLayout
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        onOpenNewTransaction={() => setIsModalOpen(true)}
+        onOpenNewTransaction={() => openNewModal()}
       >
         {activeTab === 'dashboard' && (
           <Dashboard onNavigateBills={() => setActiveTab('bills')} />
         )}
-        {activeTab === 'transactions' && <TransactionsView />}
-        {activeTab === 'bills' && <BillsView />}
+        {activeTab === 'transactions' && (
+          <TransactionsView
+            onEditTransaction={openEditModal}
+            onAddAmountTransaction={setAddingAmountTransaction}
+          />
+        )}
+        {activeTab === 'bills' && (
+          <BillsView
+            onEditTransaction={openEditModal}
+            onAddAmountTransaction={setAddingAmountTransaction}
+          />
+        )}
         {activeTab === 'wallets' && <WalletsView />}
-        {activeTab === 'cards' && <CardsView />}
+        {activeTab === 'cards' && (
+          <CardsView
+            onNewCardTransaction={(cardId) => openNewModal(cardId)}
+            onEditTransaction={openEditModal}
+            onAddAmountTransaction={setAddingAmountTransaction}
+          />
+        )}
         {activeTab === 'budgets' && <BudgetsView />}
       </AppLayout>
 
       <TransactionModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={closeTransactionModal}
+        defaultCardId={defaultCardId}
+        editingTransaction={editingTransaction}
+      />
+
+      <AddAmountModal
+        transaction={addingAmountTransaction}
+        onClose={() => setAddingAmountTransaction(null)}
       />
     </FinanceProvider>
   );
