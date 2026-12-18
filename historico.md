@@ -217,3 +217,20 @@
 - **ESLint (`npm run lint`):** Aprovado (0 erros).
 - **Testes (`npm test`):** 12/12 arquivos de teste aprovados.
 - **Build (`npm run build`):** Aprovado (`tsc -b && vite build`).
+
+---
+
+## 18/12/2026 — Correção do Badge de Status Pago/Recebido em Contas (`BillsView`)
+
+### Resumo do que foi alterado
+- Corrigido bug visual em `src/components/BillsView.tsx` onde contas já liquidadas (`status === 'paid'`) exibiam o badge `"A Pagar"` / `"A Receber"` em vez de `"Pago"` / `"Recebido"` (e `"Fatura Paga"` para faturas consolidadas já quitadas).
+- Atualizado teste em `src/components/BillsView.test.tsx` garantindo que contas no filtro `Pagas / Recebidas` exibam o badge `"Pago"` e não `"A Pagar"`.
+
+### Principais arquivos impactados
+- `src/components/BillsView.tsx`
+- `src/components/BillsView.test.tsx`
+
+### Status dos testes e build
+- **ESLint (`npm run lint`):** Aprovado (0 erros).
+- **Testes (`npm test`):** 12/12 arquivos de teste aprovados.
+- **Build (`npm run build`):** Aprovado (`tsc -b && vite build`).

@@ -323,7 +323,9 @@ export const BillsView: React.FC<BillsViewProps> = ({
                         <div style={{ fontSize: 12, color: '#9aa5b8', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                           <span>Vencimento: {formatDate(invoice.dueDate)}</span>
                           <span>• {invoice.transactions.length} {invoice.transactions.length === 1 ? 'compra' : 'compras'}</span>
-                          <Badge $tone="transfer">Fatura Consolidada</Badge>
+                          <Badge $tone={invoice.status === 'paid' ? 'income' : 'transfer'}>
+                            {invoice.status === 'paid' ? 'Fatura Paga' : 'Fatura Consolidada'}
+                          </Badge>
                           {isOverdue && <Badge $tone="expense">Vencida há {Math.abs(diff)} dia(s)</Badge>}
                           {isToday && <Badge $tone="warning">Vence hoje</Badge>}
                         </div>
@@ -384,8 +386,22 @@ export const BillsView: React.FC<BillsViewProps> = ({
                       <div style={{ fontSize: 12, color: '#9aa5b8', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                         <span>Vencimento: {formatDate(tx.date)}</span>
                         {tx.person && <span>• Contato: {tx.person}</span>}
-                        <Badge $tone={tx.type === 'income' ? 'income' : 'expense'}>
-                          {tx.type === 'income' ? 'A Receber' : 'A Pagar'}
+                        <Badge
+                          $tone={
+                            tx.status === 'paid'
+                              ? 'income'
+                              : tx.type === 'income'
+                                ? 'income'
+                                : 'expense'
+                          }
+                        >
+                          {tx.status === 'paid'
+                            ? tx.type === 'income'
+                              ? 'Recebido'
+                              : 'Pago'
+                            : tx.type === 'income'
+                              ? 'A Receber'
+                              : 'A Pagar'}
                         </Badge>
                         {isOverdue && <Badge $tone="expense">Vencida há {Math.abs(diff)} dia(s)</Badge>}
                         {isToday && <Badge $tone="warning">Vence hoje</Badge>}

@@ -7,7 +7,7 @@ import { createInitialFinanceState } from '../data/defaultData';
 import { getCurrentMonthKey } from '../utils/format';
 
 describe('BillsView', () => {
-  it('exibe contas a pagar e a receber e permite alternar filtros', async () => {
+  it('exibe contas a pagar e a receber, alterna filtros e exibe badge Pago quando liquidada', async () => {
     const user = userEvent.setup();
     const month = getCurrentMonthKey();
     const state = {
@@ -37,6 +37,18 @@ describe('BillsView', () => {
           paymentMethod: 'pix' as const,
           createdAt: `${month}-01`,
         },
+        {
+          id: 'tx_paid',
+          description: 'Quitanda',
+          amount: 21.9,
+          type: 'expense' as const,
+          status: 'paid' as const,
+          date: `${month}-16`,
+          categoryId: 'cat_alimentacao',
+          walletId: 'wal_principal',
+          paymentMethod: 'pix' as const,
+          createdAt: `${month}-16`,
+        },
       ],
     };
 
@@ -48,5 +60,10 @@ describe('BillsView', () => {
     await user.click(screen.getByRole('button', { name: 'A Receber' }));
     expect(screen.getByText(/Consultoria \/ Projeto Extra/i)).toBeInTheDocument();
     expect(screen.queryByText(/Conta de Energia Elétrica/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Pagas / Recebidas' }));
+    expect(screen.getByText('Quitanda')).toBeInTheDocument();
+    expect(screen.getByText('Pago')).toBeInTheDocument();
+    expect(screen.queryByText('A Pagar', { selector: 'span' })).not.toBeInTheDocument();
   });
 });
